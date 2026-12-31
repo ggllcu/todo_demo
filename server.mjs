@@ -1,10 +1,12 @@
 import http from 'node:http';
-import { pathToFileURL } from 'node:url';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { createTodoStore } from './todos.mjs';
 
 const DEFAULT_PORT = 3000;
 const DEFAULT_DB_PATH = './todo.db';
+const INDEX_PATH = fileURLToPath(new URL('./index.html', import.meta.url));
 
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload);
@@ -35,6 +37,16 @@ function isPlainObject(value) {
 async function handleRequest(req, res, store) {
   const { pathname } = new URL(req.url ?? '/', 'http://localhost');
   const method = req.method ?? 'GET';
+
+  if (pathname === '/' && method === 'GET') {
+    const html = await readFile(INDEX_PATH);
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Length': html.length,
+    });
+    res.end(html);
+    return;
+  }
 
   if (pathname === '/api/todos') {
     if (method === 'GET') {

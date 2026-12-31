@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -289,4 +289,30 @@ test('running server.mjs directly uses PORT and TODO_DB, and SIGINT closes the d
   const store = createTodoStore(dbPath);
   t.after(() => store.close());
   assert.deepEqual(store.list(), [created.body]);
+});
+
+test('GET / serves index.html as text/html', async (t) => {
+  const tasks = cleanupContext(t);
+  const { baseUrl } = await startServer(tasks, await tempDbPath(tasks));
+
+  const expected = await readFile(new URL('./index.html', import.meta.url), 'utf8');
+  const res = await request(baseUrl, '/');
+  assert.equal(res.status, 200);
+  assert.match(res.contentType, /^text\/html/);
+  assert.equal(res.raw, expected);
+});
+
+test('index.html is self-contained, uses /api/todos, and has no live-update code', async () => {
+  const html = await readFile(new URL('./index.html', import.meta.url), 'utf8');
+
+  assert.doesNotMatch(html, /<script[^>]*\bsrc\s*=/i);
+  assert.doesNotMatch(html, /<link[^>]*\brel\s*=\s*["']?stylesheet/i);
+  assert.match(html, /<style[\s>]/i);
+  assert.match(html, /<script[\s>]/i);
+  assert.match(html, /\/api\/todos/);
+  assert.doesNotMatch(html, /\bEventSource\b/);
+  assert.doesNotMatch(html, /\bWebSocket\b/);
+  assert.doesNotMatch(html, /\bsetInterval\b/);
+  assert.doesNotMatch(html, /sqlite/i);
+  assert.doesNotMatch(html, /DatabaseSync/);
 });
